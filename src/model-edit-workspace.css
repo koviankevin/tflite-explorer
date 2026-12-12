@@ -28,3 +28,22 @@
 #edit-wire-dialog{box-sizing:border-box;width:min(780px,calc(100vw - 48px));max-height:calc(100dvh - 48px);overflow:auto;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:22px;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
 #edit-wire-dialog h2{font-size:20px}#edit-wire-dialog .dialog-actions{position:sticky;bottom:-22px;background:var(--paper);padding:12px 0;margin:0;display:flex;justify-content:flex-end;gap:12px}
 .edit-port.wire-inferable{outline:2px dashed #aa7418;background:#fff3d6;color:#4c3300}
+
+/* Keep the graph stable when a port is armed. The same row holds the
+   instruction or the pending connection, never an empty placeholder. */
+#edit-wire-status[hidden]{display:none!important}
+.edit-workspace #edit-wire-status:not([hidden])+#edit-message{display:none}
+.edit-workspace #edit-wire-status:not([hidden]),.edit-workspace #edit-message{box-sizing:border-box;height:42px;min-height:42px;padding:6px 14px;align-content:center;overflow:auto}
+.edit-workspace #edit-message{height:auto}
+.edit-node.from-explorer{border-color:#238168;background:#f0faf5}
+.edit-node.from-explorer .edit-node-title::before{content:'● ';color:var(--accent)}
+@media(min-width:901px){
+    .edit-inspector{padding-top:0;scroll-padding-top:58px}
+    .edit-inspector .edit-operation-actions{position:sticky;top:0;z-index:3;gap:4px;background:white;padding:7px 0;border-bottom:1px solid var(--line);margin-bottom:9px}
+    .edit-operation-actions button.quiet{padding:6px 7px;white-space:nowrap}
+    .edit-operation-actions #edit-delete{color:#9b2929}
+    .edit-workspace .edit-toolbar{padding:6px 12px;gap:6px}
+    .edit-workspace .edit-tools{gap:4px}
+    .edit-workspace .edit-tools button{padding:6px}
+    .edit-workspace .edit-footer{padding:6px 12px}
+}

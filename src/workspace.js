@@ -41,6 +41,10 @@ export function cleanWorkspace(value) {
     // Whitelist stored fields: imports cannot smuggle model contents or code.
     const state={};
     for(const key of ['kind','query','scope','graph','view','activeIndex','resultKey','font','direction','sidebarWidth','exportScope','full','collapsed','picking','across','sliceDetails','captureName','patternName','patternText','patternMode','overviewExpanded','expanded','pages','selections','camera'])state[key]=structuredClone(s[key]);
+    if(s.completedCapture!==undefined) {
+        if(s.completedCapture!==true || s.picking || !s.selections.some(b=>b.nodes.length))fail();
+        state.completedCapture=true;
+    }
     state.pattern=pattern;
     if(value.version===2)state.editor=cleanDraftEditor(s.editor);
     return {format:value.format,version:value.version,identity:{name:identity.name,bytes:identity.bytes,sourceFormat:identity.sourceFormat,signature:identity.signature},state};

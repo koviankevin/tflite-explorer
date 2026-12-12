@@ -65,7 +65,13 @@ export function overviewCanvas(target,layout,{selected=[],activate,capture=()=>{
         canvas.dataset.selectionCount=String(captured.size);canvas.dataset.marqueeCount=String(preview.size);
         canvas.dataset.renderedNodes=String(visible.length);canvas.dataset.totalNodes=String(layout.nodes.length);canvas.dataset.renderedEdges=String(edges.length);canvas.dataset.zoom=String(camera.zoom);canvas.dataset.panX=String(camera.x);canvas.dataset.panY=String(camera.y);canvas.dataset.focusedNode=focused || '';
         canvas.dataset.focusedEdges=String(focus?focusedEdges.size:0);
-        const percent=camera.zoom*100;counter.textContent=`視窗繪製 ${visible.length.toLocaleString()} / ${layout.nodes.length.toLocaleString()} 節點 · ${edges.length.toLocaleString()} 連線 · ${percent<.1?percent.toPrecision(2):percent.toFixed(1)}%${detail?'':' · 縮放可看 OP 名稱'} · WASD／方向鍵移圖，Shift 加速，Q／E 縮放${doc.activeElement===canvas?' · Tab 到節點，Enter／Space 操作':''}`;changed({visible:visible.length,total:layout.nodes.length,zoom:camera.zoom});
+        const percent=camera.zoom*100,zoomLabel=(percent<.1?percent.toPrecision(2):percent.toFixed(1))+'%';
+        const count=`${visible.length.toLocaleString()} / ${layout.nodes.length.toLocaleString()} 節點`;
+        // Keep the centered selection and the drag rectangle unobstructed.
+        counter.hidden=!!box;
+        counter.textContent=picking ? `${count} · ${zoomLabel}` :
+            `視窗繪製 ${count} · ${edges.length.toLocaleString()} 連線 · ${zoomLabel}${detail?'':' · 縮放可看 OP 名稱'} · WASD／方向鍵移圖，Shift 加速，Q／E 縮放${doc.activeElement===canvas?' · Tab 到節點，Enter／Space 操作':''}`;
+        changed({visible:visible.length,total:layout.nodes.length,zoom:camera.zoom});
     };
     const point=e=>{const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
     const hit=p=>{const v=camera.world(p.x,p.y);return nodeIndex.query({minX:v.x,maxX:v.x,minY:v.y,maxY:v.y}).at(-1);};

@@ -4,7 +4,7 @@ export function searchSplit(handle) {
     const settings=doc.getElementById('search-controls'),key='model-lens.pattern-split.v1';
     let preferred=.5,active=false,drag=null,frame=0,pending=null,disposed=false;
     try {const value=win.localStorage.getItem(key);if(value!==null&&Number.isFinite(Number(value))&&Number(value)>0&&Number(value)<1)preferred=Number(value);} catch { /* The split still works without storage. */ }
-    const bounds=()=>{const available=Math.max(0,pane.clientHeight-handle.offsetHeight),min=Math.min(64,available*.2);return {available,min,max:Math.max(min,available-200)};};
+    const bounds=()=>{const available=Math.max(0,pane.clientHeight-handle.offsetHeight),min=Math.min(64,available*.2);return {available,min,max:Math.max(min,available-230)};};
     const clamp=(value,b)=>Math.max(b.min,Math.min(b.max,value));
     const render=()=>{
         if(disposed||!active)return;

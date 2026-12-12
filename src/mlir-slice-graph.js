@@ -3,7 +3,7 @@ import {connectionSliceView} from './mlir-connection-view.js';
 
 // A display-only contraction of the checked source projection. Never follow a
 // hidden computation as if it were a wire, and never rewrite the source IR.
-export function compactSliceSnapshot(index,item,entry,{maxOperators=1500,...options}={}) {
+export function compactSliceSnapshot(index,item,entry,{maxOperators=1500,showBlockOrder=true,...options}={}) {
     const wanted=new Set(item.blocks.flatMap(b=>b.path.map(n=>`${b.graph}:${n}`)));
     const chosen=new Map(),nodes=[],links=[],focus={},byBlock=new Map();
     for(const [id,n] of entry.nodes.entries())if(n.kind==='operator' && wanted.has(`${n.graph}:${n.node}`)) {
@@ -44,7 +44,7 @@ export function compactSliceSnapshot(index,item,entry,{maxOperators=1500,...opti
     for(const [g,rows] of byBlock) {
         rows.sort((a,b)=>a.n.order-b.n.order);
         // Preserve execution order inside a block without adding terminators.
-        for(let i=1;i<rows.length;i++)connect(rows[i-1].node,rows[i].node,'control','order',`block ${g}`);
+        if(showBlockOrder)for(let i=1;i<rows.length;i++)connect(rows[i-1].node,rows[i].node,'control','order',`block ${g}`);
         for(const edge of controls.get(g) || []) {
             const stack=[edge.to],visited=new Set();
             while(stack.length) {

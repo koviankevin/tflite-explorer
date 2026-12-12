@@ -39,6 +39,14 @@ test('reopening a slice shows exactly the six captured OPs and contracts branch/
     assert.deepEqual(captureMLIRPattern(index,found.items[0].blocks.map(b=>({graph:b.graph,nodes:b.path}))),pattern);
     assert.equal(mlirSliceSnapshot(index,0).graph.nodes.length,6,'detail expansion does not mutate compact view');
 });
+test('compact view can hide block order without removing exits, loopbacks or SSA',async()=>{
+    const {index}=await exported(await parse(mixed),selection);
+    const dto=mlirSliceSnapshot(index,0,{showBlockOrder:false});
+    assert.ok(!dto.links.some(e=>e.from==='b5:n0'&&e.to==='b5:n1'&&e.kind==='control'));
+    assert.ok(dto.links.some(e=>e.from==='b5:n1'&&e.to==='b5:n0'&&e.kind==='control'));
+    assert.ok(dto.links.some(e=>e.from==='b5:n0'&&e.to==='b5:n0'&&e.kind==='ssa'));
+    assert.ok(mlirSliceSnapshot(index,0,{showBlockOrder:true}).links.some(e=>e.from==='b5:n0'&&e.to==='b5:n1'&&e.kind==='control'));
+});
 test('single selected loop op keeps a self-loop while ordinary non-slice graphs stay unchanged',async()=>{
     const original=await parse(MLIR_CFG_LOOP);assert.equal(mlirSliceSnapshot(original,0),null);
     const {index}=await exported(original,[{graph:1,nodes:[0]}]),dto=mlirSliceSnapshot(index,0);

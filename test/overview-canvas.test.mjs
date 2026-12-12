@@ -35,6 +35,16 @@ test('capturing one OP focuses its connections without losing the matched group 
         assert.equal(controls.children.find(b=>b.dataset.overviewNode==='1')['aria-pressed'],'true');assert.ok(Number(env.target.children[0].dataset.focusedEdges)>0);controller.dispose();
     }finally{env.restore();}
 });
+test('Canvas keeps the selection clear of the keyboard hint, restoring it on Done',()=>{
+    const env=harness();try{
+        const layout=overviewLayout([{identifier:'one',diagramKind:'operator',type:{name:'test.op'}}],[]);
+        const controller=overviewCanvas(env.target,layout,{activate(){}}),counter=env.target.children[1];
+        env.flush();assert.match(counter.textContent,/WASD/);
+        controller.setPicking(true);env.flush();assert.match(counter.textContent,/1 \/ 1 節點 .*%/);assert.doesNotMatch(counter.textContent,/WASD/);
+        controller.setPicking(false);env.flush();assert.match(counter.textContent,/WASD/);assert.equal(counter.hidden,false);
+        controller.dispose();
+    }finally{env.restore();}
+});
 
 test('side-route paths reach their real endpoints at both overview and detailed zoom',()=>{
     const env=harness({trace:true});try{
