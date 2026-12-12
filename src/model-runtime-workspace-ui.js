@@ -14,7 +14,13 @@ export function modelRuntimeWorkspaceUI({rpc,getSource,getFormat,leaveEditor,sav
         root.setAttribute('aria-busy',String(busy));$('edit-runtime-check').disabled=busy||getFormat()!=='tflite';
         $('edit-runtime-cancel').hidden=!busy;$('edit-runtime-download').disabled=busy||download.pending||!io?.archive;
         $('run-model-name').textContent=getSource()?.name||'尚未開啟 TFLite';
-        $('edit-runtime-result').textContent=[validation?runtimeSummary(validation):message||'尚未執行',validation?.ioError,...(validation?.diagnostics||[]),download.error].filter(Boolean).join('\n');
+        $('runtime-summary').textContent=[validation?runtimeSummary(validation):message||'尚未執行',validation?.ioError,download.error].filter(Boolean).join('\n');
+        const log=(validation?.diagnostics||[]).join('\n');
+        if($('runtime-log').textContent!==log){
+            $('runtime-details').open=false;
+            $('runtime-log').textContent=log;
+        }
+        $('runtime-details').hidden=!log;
         if(validation)$('edit-runtime-result').dataset.status=validation.status;else delete $('edit-runtime-result').dataset.status;
         $('run-progress').textContent=busy?message:download.pending?'正在準備 IO 下載…':'';
         const body=$('run-interface');body.replaceChildren();

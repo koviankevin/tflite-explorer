@@ -18,3 +18,65 @@
     #status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     #metrics{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+@media(min-width:901px){
+    body:has(#empty-state:not([hidden])) .graph-bar{visibility:hidden}
+    #empty-state:not([hidden]){top:var(--head);overflow:auto;align-items:safe center}
+    #empty-state .welcome-copy{padding-block:15px}
+    #empty-state .welcome-copy h1{font-size:clamp(26px,5vh,38px);line-height:1.35;margin:10px 0}
+    #empty-state .welcome-copy>button{margin:7px 0}
+    #empty-state .welcome-copy small{margin-top:14px}
+    #empty-state .welcome-copy p{margin:10px 0 15px}
+}
+
+/* Reserve the query field independently of the scrollable settings pane. */
+#text-search{padding:8px 14px;background:white}
+#session-actions{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+#pattern-summary{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-weight:600;margin-bottom:6px}
+#pattern-summary:after{content:'  ›'}
+#index-start{position:absolute;z-index:2;inset:calc(var(--head) + var(--bar)) 0 var(--foot) var(--aside);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;overflow:auto}
+#index-start strong{font-size:19px}
+#index-start p{color:var(--muted);margin:6px 0 16px}
+#index-start[hidden],.running-model #index-start,.editing-model #index-start{display:none}
+#runtime-details{margin-top:10px;font-size:14px}
+#runtime-details summary{color:var(--accent);cursor:pointer}
+#runtime-log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto;padding:10px;background:#f4f7f5}
+@media(min-width:901px){
+    .explorer-panel .panel-heading{padding:7px 16px;align-items:center}
+    .explorer-panel .tabs{margin:0 12px}
+    .explorer-panel .tabs button{padding:8px 3px}
+    #text-search .search-box{padding:7px 9px}
+    .search-workspace:not(.pattern-split)>.search-tools{flex:0 0 auto;max-height:clamp(50px,calc(100% - 222px),204px);padding:0 14px 6px}
+    #search-controls #scope{margin-top:0}
+    #search-controls{scrollbar-width:thin}
+    #search-controls:has(#session-actions:focus-within){max-height:calc(100% - 144px)}
+    .explorer-panel .panel-footer{padding:7px 12px}
+    #search-workspace .result-heading{padding-block:5px;min-height:38px}
+    #results .result-item{padding:7px 14px}
+    #search-workspace .results{min-height:124px}
+    .search-results-pane .search-result-tools{flex-shrink:1}
+    #search-workspace.pattern-split>.search-tools{padding:7px 14px}
+    .graph-bar{padding:5px 10px;gap:4px}
+    .graph-bar .graph-actions{gap:2px}
+    .graph-bar .graph-actions .quiet,.capture-actions button{padding:6px}
+    #capture-toolbar{padding:6px 10px;gap:5px;top:calc(var(--head) + var(--bar) + 8px);left:calc(var(--aside) + 8px);right:8px;max-height:34vh;overflow:auto}
+    #capture-toolbar>div:first-child{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    #capture-toolbar #capture-hint{margin:0}
+    #capture-toolbar .capture-actions{gap:3px}
+    #capture-toolbar #capture-name{width:124px;padding:6px}
+    #capture-toolbar .capture-blocks{max-height:54px}
+    #capture-toolbar #cancel-capture{border:1px solid var(--line)}
+    #capture-toolbar #focus-picks{flex:none}
+    #capture-toolbar #focus-picks:disabled{display:none}
+}
+@media(min-width:901px) and (max-height:720px){
+    .app-header:has(#model-tabs:not([hidden])){padding-block:5px;row-gap:4px;min-height:0}
+    .file-summary #file-stats{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+    .explorer-panel .tabs button span{white-space:nowrap}
+    .explorer-panel .panel-footer{padding:5px 9px}
+    #search-workspace .result-item{padding-block:5px}
+    .graph-bar .graph-actions .quiet{padding:5px}
+    .graph-bar .graph-actions .icon-button{width:28px;height:30px}
+    .graph-bar .graph-actions [disabled]:is(#toggle-pattern-fold,#fold-all-patterns){display:none}
+    #capture-toolbar .capture-actions button{padding:5px 4px}
+    #capture-toolbar .capture-actions #capture-name{width:112px}
+}

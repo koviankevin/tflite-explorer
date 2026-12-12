@@ -1,5 +1,5 @@
 import {editWireUI} from './model-edit-wire-ui.js';
-import {modelEditDraft,editChanges,editIssues,editWireReason,editWireInferenceReason,editTemplateReason,editPosition} from './model-edit-draft.js';
+import {EDIT_LIMITS,modelEditDraft,editChanges,editIssues,editWireReason,editWireInferenceReason,editTemplateReason,editPosition} from './model-edit-draft.js';
 import {EDIT_DRAFT_LIMIT,parseEditSession,exportEditSession} from './model-edit-session.js';
 import {editNewOpsUI} from './model-edit-new-ops-ui.js';
 import {editRecoveryUI} from './edit-recovery-ui.js';
@@ -13,10 +13,11 @@ import {compositionInterface} from './model-composition-draft.js';
 import {randomDescription} from './tensor-random.js';
 import {editDeleteUI} from './model-edit-delete-ui.js';
 const NS='http://www.w3.org/2000/svg';
-export function modelEditWorkspaceUI({rpc,getSource,getFormat,getTargets,getCompositionTargets=getTargets,getCompositionLabel=()=>'',getGraph,chooseModel,saveFile,onBusy,onExport,isCurrentResult,openResult,downloadReport,onMode=()=>{},isRunning=()=>false}){
+export function modelEditWorkspaceUI({rpc,getSource,getFormat,getTargets,onScopeError,hasCapture,getCompositionTargets=getTargets,getCompositionLabel=()=>'',getGraph,chooseModel,saveFile,onBusy,onExport,isCurrentResult,openResult,downloadReport,onMode=()=>{},isRunning=()=>false}){
     const $=id=>document.getElementById(id),root=$('edit-workspace'),viewport=$('edit-viewport'),world=$('edit-world'),svg=$('edit-links');
     let owner=null,snapshot=null,draft=null,active=false,busy=false,generation=0,selected=null,armed=null,zoom=1,exported='',exportedToken=null,pages=new Map(),frame=0,gesture=null,exploreScroll=null;
     const signature=()=>JSON.stringify({commands:draft?.commands,updateSignatures:$('edit-signatures').checked});
+    let explorationIds=new Set();
     let pendingDraft=null,pendingRecoveryRecord=null,savedDraft='',draftTask=false;
     let parked={};
     let retainedExtent={width:0,height:0},pendingView=null;
@@ -81,6 +82,7 @@ export function modelEditWorkspaceUI({rpc,getSource,getFormat,getTargets,getComp
     const portPage=node=>pages.get(node.id)||0;
     function card(node){
         const card=make('article',undefined,`edit-node${node.fresh?' added':''}${node.removed?' removed':''}${node.id===selected?' selected':''}`);card.dataset.editNode=node.id;
+        card.classList.toggle('from-explorer',explorationIds.has(node.id));
         const title=make('button',node.name,'edit-node-title');title.type='button';title.title=node.name;title.onclick=()=>{selected=node.id;renderInspector();availability();for(const e of world.querySelectorAll('[data-edit-node]'))e.classList.toggle('selected',e.dataset.editNode===selected);draw();};card.append(title);
         card.append(make('small',`${node.fresh?'新增 OP':`OP #${node.source.node}`} · block/subgraph ${node.source.graph}`));
         if(node.groups?.length)card.append(make('small',node.groups.map(id=>draft.state.groups.find(g=>g.id===id)?.label).filter(Boolean).join(' · '),'edit-composition-group'));
@@ -124,6 +126,36 @@ export function modelEditWorkspaceUI({rpc,getSource,getFormat,getTargets,getComp
         $('edit-scope').textContent=snapshot.composition?`原模型保留 · ${state.groups.length} 個片段 · ${state.nodes.filter(n=>!n.removed).length} 個組合 OP`:`原模型 ${snapshot.total.toLocaleString()} 個 OP · 編輯範圍 ${snapshot.nodes.length} 個原始 OP＋${state.nodes.filter(n=>n.fresh&&!n.removed).length} 個新增 OP`;
         renderInspector();wireStatus();schedule();changed();
     }
+    function focusTargets(targets) {
+        const ids=targets.map(t=>'op:'+t.graph+':'+t.node);
+        if(!ids.length || !snapshot || !draft || !active)return;
+        const card=world.querySelector('[data-edit-node="'+ids[0]+'"]');
+        if(!card)return;
+        explorationIds=new Set(ids);
+        selected=ids[0];
+        for(const e of world.querySelectorAll('[data-edit-node]')){
+            e.classList.toggle('selected',e.dataset.editNode===selected);
+            e.classList.toggle('from-explorer',explorationIds.has(e.dataset.editNode));
+        }
+        renderInspector();availability();
+        const ticket=generation;
+        requestAnimationFrame(()=>{
+            if(!live(ticket)||!active||!card.isConnected)return;
+            layout();
+            // Keep the first selected OP legible. Fit all remains explicit.
+            const cards=[...world.querySelectorAll('.from-explorer')];
+            if(!cards.length)return;
+            const width=Math.max(...cards.map(n=>n.offsetLeft+n.offsetWidth))-Math.min(...cards.map(n=>n.offsetLeft));
+            const height=Math.max(...cards.map(n=>n.offsetTop+n.offsetHeight))-Math.min(...cards.map(n=>n.offsetTop));
+            zoom=Math.max(.85,Math.min(1,(viewport.clientWidth-40)/width,(viewport.clientHeight-24)/height));
+            scale();
+            const center=width*zoom+24<viewport.clientWidth && height*zoom+20<viewport.clientHeight;
+            const x=center?Math.min(...cards.map(n=>n.offsetLeft))+width/2:card.offsetLeft+card.offsetWidth/2;
+            const y=center?Math.min(...cards.map(n=>n.offsetTop))+height/2:card.offsetTop+Math.min(card.offsetHeight/2,viewport.clientHeight/(2*zoom)-10);
+            viewport.scrollTo({left:x*zoom-viewport.clientWidth/2,top:y*zoom-viewport.clientHeight/2,behavior:'instant'});
+            draw();
+        });
+    }
     function schedule(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;if(!active||!draft)return;layout();});}
     function layout(){
         const state=draft.state,font=Number($('edit-font').value),width=Math.round(310*Math.sqrt(font/14)),cards=new Map([...world.querySelectorAll('[data-edit-node]')].map(e=>[e.dataset.editNode,e]));
@@ -163,7 +195,8 @@ export function modelEditWorkspaceUI({rpc,getSource,getFormat,getTargets,getComp
     $('edit-zoom-in').onclick=()=>{zoomAt(zoom*1.25);};$('edit-zoom-out').onclick=()=>{zoomAt(zoom/1.25);};$('edit-fit').onclick=()=>{retainedExtent={width:0,height:0};pendingView=null;if(active&&draft)layout();zoom=Math.max(.15,Math.min(1,viewport.clientWidth/world.offsetWidth,viewport.clientHeight/world.offsetHeight));scale();viewport.scrollTo(0,0);};
     $('edit-font').onchange=()=>{root.style.setProperty('--edit-font',`${$('edit-font').value}px`);schedule();};
     $('edit-find').oninput=()=>{const q=$('edit-find').value.toLowerCase();for(const e of world.querySelectorAll('[data-edit-node]'))e.classList.toggle('find-hit',!!q&&e.textContent.toLowerCase().includes(q));};
-    async function extend(targets,label=null){if(busy||!draft)return;if(label!==null&&targets.length&&targets.every(t=>draft.state.nodes.some(n=>!n.removed&&!n.fresh&&n.source.graph===t.graph&&n.source.node===t.node))){message('選取的 OP 已在組合草稿，保留現有接線與設定。');return;}if(!targets.length){message('請先在模型圖上選取要加入的 OP；原草稿會保留。');return;}const ticket=generation,history=draft.history,command=label===null?null:importCommand(targets,label),commands=command?[...history.commands,command]:history.commands,redo=command?[]:history.redo;setBusy(true);try{const next=await rpc('editWorkspaceExtend',{token:snapshot.token,targets,commands,redo});if(!live(ticket))return;const nextDraft=modelEditDraft(next,commands,redo);snapshot=next;draft=nextDraft;if(!selected)selected=draft.state.nodes[0]?.id||null;render();requestAnimationFrame(()=>$('edit-fit').click());message(command?'片段已加入組合草稿；重疊 OP 共用一份，原有接線保留。':'已同步圖上選取的 OP，保留原有接線與草稿。');}catch(error){if(live(ticket))message(error.message);}finally{if(live(ticket))setBusy(false);}}
+    async function extend(targets,label=null){if(busy||!draft)return;if(label!==null&&targets.length&&targets.every(t=>draft.state.nodes.some(n=>!n.removed&&!n.fresh&&n.source.graph===t.graph&&n.source.node===t.node))){message('選取的 OP 已在組合草稿，保留現有接線與設定。');return;}if(!targets.length){message('請先在模型圖上選取要加入的 OP；原草稿會保留。');return;}const ticket=generation,history=draft.history,command=label===null?null:importCommand(targets,label),commands=command?[...history.commands,command]:history.commands,redo=command?[]:history.redo;setBusy(true);try{const next=await rpc('editWorkspaceExtend',{token:snapshot.token,targets,commands,redo});if(!live(ticket))return;const nextDraft=modelEditDraft(next,commands,redo);snapshot=next;draft=nextDraft;if(!selected)selected=draft.state.nodes[0]?.id||null;render();
+        if(command)requestAnimationFrame(()=>$('edit-fit').click());else focusTargets(getTargets());message(command?'片段已加入組合草稿；重疊 OP 共用一份，原有接線保留。':'已同步圖上選取的 OP，保留原有接線與草稿。');}catch(error){if(live(ticket))message(error.message);}finally{if(live(ticket))setBusy(false);}}
     const importCommand=(targets,label)=>({kind:'import',node:`op:${targets[0].graph}:${targets[0].node}`,nodes:targets.map(t=>`op:${t.graph}:${t.node}`),label:String(label||`片段 ${(draft?.state.groups?.length||0)+1}`).slice(0,80)});
     $('edit-add-selection').onclick=()=>snapshot?.composition?extend(getCompositionTargets(),getCompositionLabel()):extend(getTargets());
     $('edit-template').onchange=()=>{if($('edit-template').value)apply({kind:'template',node:selected,template:$('edit-template').value});};
@@ -198,7 +231,7 @@ export function modelEditWorkspaceUI({rpc,getSource,getFormat,getTargets,getComp
         if(previous)await api.restoreTab({...previous,sessions:stash});return true;
     }
     $('explore-mode').onclick=()=>mode(false);
-    $('edit-mode').onclick=()=>{if(snapshot?.composition&&owner===getSource())mode(true);else api.open().catch(e=>message(e.message));};
+    $('edit-mode').onclick=()=>{if(snapshot?.composition&&owner===getSource()&&!hasCapture())mode(true);else api.open().catch(e=>message(e.message));};
     for(const id of ['compose-mode','compose-capture'])$(id).onclick=()=>api.composeSelection().catch(e=>banner(e.message));
     $('edit-session').onchange=async()=>{try{if($('edit-session').value==='edit')await api.open();else if(await switchEditor(true))mode(true);}catch(e){message(e.message);}finally{availability();}};
     const restartDialog=$('edit-restart-dialog');
@@ -213,13 +246,13 @@ export function modelEditWorkspaceUI({rpc,getSource,getFormat,getTargets,getComp
         captureTab(){
             if(busy)throw Error('請等待編輯、匯出或草稿核對完成後再切換分頁。');
             if(!snapshot||!draft)return null;
-            return {...structuredClone({targets:snapshot.nodes.map(n=>n.source),selectedScope:snapshot.selected,history:draft.history,selected:selected??null,armed,active,dirty:api.hasUnexported,zoom,font:$('edit-font').value,left:viewport.scrollLeft,top:viewport.scrollTop,pages:[...pages],exported,savedDraft,updateSignatures:$('edit-signatures').checked,composition:!!snapshot.composition}),sessions:{...parked},recovery:recovery.binding};
+            return {...structuredClone({targets:snapshot.nodes.map(n=>n.source),selectedScope:snapshot.selected,explorationIds:[...explorationIds],history:draft.history,selected:selected??null,armed,active,dirty:api.hasUnexported,zoom,font:$('edit-font').value,left:viewport.scrollLeft,top:viewport.scrollTop,pages:[...pages],exported,savedDraft,updateSignatures:$('edit-signatures').checked,composition:!!snapshot.composition}),sessions:{...parked},recovery:recovery.binding};
         },
         async restoreTab(state){
             if(!state)return;if(!supportsModelEditing(getFormat()))throw Error(TFLITE_EDIT_MESSAGE);
             parked=state.sessions||{};
             owner=getSource();const ticket=++generation;setBusy(true);
-            try{const next=await rpc('editWorkspaceOpen',{targets:state.targets,includeNeighbours:false,composition:!!state.composition});if(!live(ticket))return;next.selected=state.selectedScope;const restored=modelEditDraft(next,state.history.commands,state.history.redo);snapshot=next;draft=restored;selected=state.selected;armed=state.armed;zoom=state.zoom;pages=new Map(state.pages);exported=state.exported;exportedToken=null;savedDraft=state.savedDraft;$('edit-font').value=state.font;root.style.setProperty('--edit-font',`${state.font}px`);$('edit-signatures').checked=state.updateSignatures;recovery.attach(state.recovery);mode(state.active);render();await new Promise(resolve=>requestAnimationFrame(resolve));if(!live(ticket))return;if(state.active)layout();viewport.scrollLeft=state.left;viewport.scrollTop=state.top;message('已恢復此分頁的編輯草稿、接線、復原／重做與視角。');}
+            try{const next=await rpc('editWorkspaceOpen',{targets:state.targets,includeNeighbours:false,composition:!!state.composition});if(!live(ticket))return;next.selected=state.selectedScope;explorationIds=new Set(state.explorationIds||[]);const restored=modelEditDraft(next,state.history.commands,state.history.redo);snapshot=next;draft=restored;selected=state.selected;armed=state.armed;zoom=state.zoom;pages=new Map(state.pages);exported=state.exported;exportedToken=null;savedDraft=state.savedDraft;$('edit-font').value=state.font;root.style.setProperty('--edit-font',`${state.font}px`);$('edit-signatures').checked=state.updateSignatures;recovery.attach(state.recovery);mode(state.active);render();await new Promise(resolve=>requestAnimationFrame(resolve));if(!live(ticket))return;if(state.active)layout();viewport.scrollLeft=state.left;viewport.scrollTop=state.top;message('已恢復此分頁的編輯草稿、接線、復原／重做與視角。');}
             finally{if(live(ticket))setBusy(false);}
         },
         progress(text){if(draftTask){message(text);banner(text);}},
@@ -231,14 +264,33 @@ export function modelEditWorkspaceUI({rpc,getSource,getFormat,getTargets,getComp
         handleKey(e){if(e.defaultPrevented||e.isComposing||e.altKey)return false;const input=e.target.closest?.('input,textarea,select,[contenteditable="true"]');if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!input){e.preventDefault();e.stopPropagation();travel(e.shiftKey);return true;}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();e.stopPropagation();$('edit-find').focus();return true;}if(e.key==='Escape'&&armed){e.preventDefault();source(armed);return true;}return false;},
         selectionChanged(){availability();},
         enable(value){$('edit-mode').disabled=!value;for(const id of ['compose-mode','compose-capture'])$(id).disabled=!value||!getCompositionTargets().length;},
-        reset(){retainedExtent={width:0,height:0};pendingView=null;wireUI.close();deleteUI.close();recovery.detach();generation++;endGesture();if(frame){cancelAnimationFrame(frame);frame=0;}mode(false);owner=null;snapshot=null;draft=null;parked={};selected=null;armed=null;exported='';exportedToken=null;savedDraft='';draftTask=false;newOps.reset();$('edit-signatures').checked=false;pages.clear();world.querySelectorAll('.edit-node,.edit-boundary,.edit-block-label').forEach(n=>n.remove());svg.replaceChildren();$('edit-node-details').replaceChildren();$('edit-change-list').replaceChildren();busy=false;onBusy(false);$('edit-mode').disabled=true;availability();},
+        reset(){explorationIds.clear();retainedExtent={width:0,height:0};pendingView=null;wireUI.close();deleteUI.close();recovery.detach();generation++;endGesture();if(frame){cancelAnimationFrame(frame);frame=0;}mode(false);owner=null;snapshot=null;draft=null;parked={};selected=null;armed=null;exported='';exportedToken=null;savedDraft='';draftTask=false;newOps.reset();$('edit-signatures').checked=false;pages.clear();world.querySelectorAll('.edit-node,.edit-boundary,.edit-block-label').forEach(n=>n.remove());svg.replaceChildren();$('edit-node-details').replaceChildren();$('edit-change-list').replaceChildren();busy=false;onBusy(false);$('edit-mode').disabled=true;availability();},
         async open(){
             if(!supportsModelEditing(getFormat())){message(TFLITE_EDIT_MESSAGE);return;}
+            if(!getSource()||busy)return;
+            const targets=getTargets(),limit=EDIT_LIMITS.originals;
+            const existing=snapshot&&!snapshot.composition?snapshot.nodes.map(n=>n.source):parked.edit?.targets||[];
+            const scope=new Set([...existing,...targets].map(t=>t.graph+':'+t.node));
+            if(scope.size>limit){
+                const reason=targets.length>limit?`已選 ${targets.length} 個 OP，請至少移除 ${targets.length-limit} 個，或直接匯出子模型。`:`加入目前草稿後共 ${scope.size} 個 OP。請縮小選取，或先備份再重新開始草稿。`;
+                const warning=`編輯上限為 ${limit} 個原始 OP。${reason}`;
+                if(active)message(warning);else onScopeError(warning);
+                return;
+            }
             if((snapshot?.composition||!snapshot&&parked.edit)&&!await switchEditor(false))return;
-            if(!getSource())return;if(owner===getSource()&&draft){mode(true);const missing=getTargets().filter(t=>!snapshot.nodes.some(n=>n.source.graph===t.graph&&n.source.node===t.node));if(missing.length)await extend(missing);return;}
+            if(owner===getSource()&&draft){
+                mode(true);
+                const missing=targets.filter(t=>!snapshot.nodes.some(n=>n.source.graph===t.graph&&n.source.node===t.node));
+                if(missing.length)await extend(missing);
+                else if(targets.length && (targets.length!==explorationIds.size || targets.some(t=>!explorationIds.has('op:'+t.graph+':'+t.node))))focusTargets(targets);
+                return;
+            }
             owner=getSource();const ticket=++generation;mode(true);root.scrollTo(0,0);setBusy(true);message('載入編輯範圍（模型與權重保留本機）…');
-            try{const next=await rpc('editWorkspaceOpen',{targets:getTargets(),graph:getGraph()});if(!live(ticket))return;snapshot=next;draft=modelEditDraft(next);recovery.attach();selected=next.selected[0];pages.clear();zoom=1;exported='';$('edit-font').value=$('graph-font-size').value;root.style.setProperty('--edit-font',`${$('edit-font').value}px`);render();message('點來源輸出端，再點目標輸入端接線。藍色虛線是保留的控制流程；新增輸出自動建立。');requestAnimationFrame(()=>$('edit-fit').click());}
-            catch(error){if(live(ticket))message(error.message);}finally{if(live(ticket))setBusy(false);}
+            try{const next=await rpc('editWorkspaceOpen',{targets,graph:getGraph()});if(!live(ticket))return;snapshot=next;draft=modelEditDraft(next);recovery.attach();selected=next.selected[0];pages.clear();zoom=1;exported='';$('edit-font').value=$('graph-font-size').value;root.style.setProperty('--edit-font',`${$('edit-font').value}px`);render();
+                const focus=targets.length?targets:[snapshot.nodes[0].source];
+                focusTargets(focus);
+                message((targets.length?`已定位 ${targets.length} 個 OP · 其餘為相鄰節點`:'未指定 OP，從第一個 OP 開始')+'　接線請點「接出」再點「接入」，拖曳空白處平移、滾輪縮放。');}
+            catch(error){if(live(ticket)){mode(false);onScopeError(error.message);}}finally{if(live(ticket))setBusy(false);}
         },
         async composeSelection(){
             if(busy||!getSource()||!supportsModelEditing(getFormat()))return;

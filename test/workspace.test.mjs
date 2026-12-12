@@ -11,6 +11,13 @@ test('256 selected operators survive workspace roundtrip; 257 is rejected withou
     value.state.selections[0].nodes.push(256);assert.throws(()=>exportWorkspace(value),/上限/);
     assert.equal(restored.state.selections[0].nodes.length,256);
 });
+test('completed OP selection survives serialization only with selected nodes and closed picking tools',()=>{
+    const w=base();w.state.picking=false;w.state.completedCapture=true;
+    assert.deepEqual(parseWorkspace(exportWorkspace(w)),w);
+    w.state.picking=true;assert.throws(()=>exportWorkspace(w));
+    w.state.picking=false;w.state.selections=[];assert.throws(()=>exportWorkspace(w));
+    delete w.state.completedCapture;assert.deepEqual(parseWorkspace(exportWorkspace(w)),w);
+});
 test('overview projection identity is stable when detailed edges are omitted, but distinct matches differ',()=>{
     const item={kind:'patterns',graph:0,id:'N1 #0',path:[0,1],connections:[[0,1]]};
     assert.equal(sameResultKey(resultKey({...item,connections:[]}),item),true);

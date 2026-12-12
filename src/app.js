@@ -46,7 +46,7 @@ const exportReports=exportReportUI({exportFile:(name,blob)=>host.export(name,blo
 const exportedModels=exportedModelUI({button:$('open-export-model'),open:nextFile=>openFile(nextFile),error:reason=>report(reason)});
 const modelEditor=modelEditUI({rpc,getSource:()=>file,getFormat:()=>model?.sourceFormat,onStart:()=>{exportedModels.clear();exportReports.clear();},onBusy:value=>{exportBusy=value;refreshPickedNodes();$('export-match').disabled=value||!canExportSubmodel();},onExport:async(result,name,source)=>{if(!result.roundTrip)throw Error('修改結果尚未重新解析，已停止下載。');if(file!==source)return;await host.export(name,result.blob);if(file!==source)return;exportedModels.remember(result.blob,name);exportReports.set(result.report,name,result.reportError);},openResult:()=>$('open-export-model').click(),downloadReport:()=>exportReports.download(),error:reason=>report(reason)});
 let runWorkspace;
-const editWorkspace=modelEditWorkspaceUI({rpc,getSource:()=>file,getFormat:()=>model?.sourceFormat,getGraph:()=>currentGraph,getTargets:editTargets,getCompositionTargets:compositionTargets,getCompositionLabel:()=>kind==='patterns'?$('saved-pattern').value||$('condition-pattern-name').value:'',chooseModel:()=>{$('model-file').value='';$('model-file').click();},saveFile:(name,blob)=>host.export(name,blob),onBusy:value=>{exportBusy=value;refreshPickedNodes();$('export-match').disabled=value||!canExportSubmodel();},onExport:async(result,name,source)=>{if(file!==source)return;await host.export(name,result.blob);if(file!==source)return;const token=exportedModels.remember(result.blob,name);exportReports.set(result.report,name,result.reportError);return token;},isCurrentResult:token=>exportedModels.isCurrent(token),openResult:()=>$('open-export-model').click(),downloadReport:()=>exportReports.download(),onMode:()=>runWorkspace?.leave(),isRunning:()=>!!runWorkspace?.active});
+const editWorkspace=modelEditWorkspaceUI({rpc,getSource:()=>file,getFormat:()=>model?.sourceFormat,getGraph:()=>currentGraph,getTargets:editTargets,hasCapture:()=>pickingPattern||!!hasCompletedCapture(),onScopeError:text=>{if(!pickingPattern&&hasCompletedCapture())setPickingPattern(true);notice(text);},getCompositionTargets:compositionTargets,getCompositionLabel:()=>kind==='patterns'?$('saved-pattern').value||$('condition-pattern-name').value:'',chooseModel:()=>{$('model-file').value='';$('model-file').click();},saveFile:(name,blob)=>host.export(name,blob),onBusy:value=>{exportBusy=value;refreshPickedNodes();$('export-match').disabled=value||!canExportSubmodel();},onExport:async(result,name,source)=>{if(file!==source)return;await host.export(name,result.blob);if(file!==source)return;const token=exportedModels.remember(result.blob,name);exportReports.set(result.report,name,result.reportError);return token;},isCurrentResult:token=>exportedModels.isCurrent(token),openResult:()=>$('open-export-model').click(),downloadReport:()=>exportReports.download(),onMode:()=>runWorkspace?.leave(),isRunning:()=>!!runWorkspace?.active});
 runWorkspace=modelRuntimeWorkspaceUI({rpc,getSource:()=>file,getFormat:()=>model?.sourceFormat,leaveEditor:()=>editWorkspace.explore(),saveFile:(name,blob)=>host.export(name,blob),onLocate:(location,source)=>locateRuntimeOperator(location,source).catch(report)});
 const explorer=explorerResize($('explorer-resize'));
 const patternSplit=searchSplit($('search-split'));
@@ -107,7 +107,7 @@ const originalNodeProperties = view.showNodeProperties.bind(view);
 let detailNode=null,detailLocation=null;
 view.showNodeProperties = (node, source) => {
     if(node.diagramKind==='pattern'){activatePatternNode(node).catch(report);return;}
-    detailNode=node;
+    detailNode=node;completedCapture=null;showCompletedCount();
     svgConnections?.select([node]);
     // Sidebar display/chain nodes may have identifier=null. Never coerce that
     // into source OP #0; only the rendered source-location table is authoritative.
@@ -154,13 +154,14 @@ const libraryStore=patternStore({notify:record=>libraryChannel?.postMessage({rev
 let pickingPattern = false;
 let pickedGraph = 0;
 let pickedNodes = new Set();
+let completedCapture = null;
 let cfgPattern = null;
 const conditionsByAlias=new Map();
 let pendingWorkspace=null,workspaceBusy=false,workspaceImport=0;
 const cfgSelections = new Map();
 let renderedNodes = [];
 let renderedGraph = null;
-let sliceDetails=false;
+let sliceDetails=false,showBlockOrder=false;
 let sliceExpanded=new Set();
 let slicePages=new Map();
 let virtualOverview=null;
@@ -253,6 +254,7 @@ function reset() {
     $('results').setAttribute('aria-busy','false');delete $('results').dataset.searchQuery;
     $('save-workspace').disabled=true;
     sliceExpanded.clear();slicePages.clear();$('slice-connection-controls').hidden=true;
+    showBlockOrder=false;$('index-start').hidden=true;$('slice-order').hidden=true;$('jump-match').hidden=true;
     sliceDetails=false;$('toggle-slice-details').hidden=true;
     disposeVirtualOverview();
     exportBusy = false; $('validation-dialog').close();exportReports.clear();exportedModels.clear();
@@ -260,7 +262,7 @@ function reset() {
     stopWorker(); model = null; file = null; $('model-file').value=''; selection = null; activeIndex = -1; patternCollapsed=false; $('toggle-pattern-fold').hidden=true;
     editWorkspace.enable(false);runWorkspace.enable(false);
     overviewMode=false;patternSearchReady=false;overviewExpanded.clear();$('fold-all-patterns').hidden=true;$('pattern-overview-controls').hidden=true;
-    pickedNodes=new Set();pickedGraph=0;cfgSelections.clear(); $('capture-cfg').checked=false; $('capture-cfg-option').hidden=true; $('match-blocks').hidden=true; renderedNodes = []; renderedGraph = null; setPickingPattern(false);
+    pickedNodes=new Set();pickedGraph=0;cfgSelections.clear();completedCapture=null; $('capture-cfg').checked=false; $('capture-cfg-option').hidden=true; $('match-blocks').hidden=true; renderedNodes = []; renderedGraph = null; setPickingPattern(false);
     full = false; fullConfirmed = false; currentGraph = 0;
     $('export-match').hidden = true; $('export-match').disabled = true;
     $('value-kind-label').textContent = 'Tensors'; $('mlir-info').hidden = true;
@@ -341,13 +343,14 @@ async function loadModelTab(nextFile,saved) {
             // The explorer has a model even before Netron receives a graph.
             // Its automatic page choice would hide mobile search as "welcome".
             view.show('default');
-            $('graph-caption').textContent = '索引已就緒 · 選取結果以繪製局部圖';
+            showIndexStart();
             status('索引已就緒。請搜尋或選取 layer／tensor，模型圖依需求繪製。');
         }
         return true;
     } catch (error) {
         if (error.name !== 'AbortError') {
-            reset(); notice(`無法開啟模型：${error.message}`); status('載入失敗，請重新選擇檔案。');
+            reset();
+            throw new Error(`無法開啟「${thisFile.name}」。${error.message} 請確認格式與檔案完整性，再重新選檔。`,{cause:error});
         }
         return false;
     } finally {
@@ -358,7 +361,30 @@ async function loadModelTab(nextFile,saved) {
         }
     }
 }
+function showIndexStart(){
+    $('index-start').hidden=false;
+    $('start-ids').hidden=model.sourceFormat!=='tflite';
+    $('start-first').disabled=!model.graphs[currentGraph]?.layers;
+    $('graph-caption').textContent='索引已就緒 · 選取結果以繪製局部圖';
+}
+$('start-first').onclick=()=>drawGraph(currentGraph,false).catch(report);
+$('start-search').onclick=()=>{setKind('layers');$('query').focus();$('query').select();};
+$('start-ids').onclick=()=>$('pick-op-ids').click();
+$('workspace-jump').onclick=()=>{
+    const session=$('session-actions'),controls=$('search-controls');
+    const show=session.getBoundingClientRect().bottom>controls.getBoundingClientRect().bottom+1 || !controls.scrollTop;
+    if(show){
+        controls.scrollTop=controls.scrollHeight;
+        session.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+    }else {controls.scrollTop=0;$(kind==='patterns'?'pattern-summary':'query').focus();}
+};
+$('pattern-summary').onclick=()=>{
+    if(cfgPattern){$('cfg-pattern-editor').scrollIntoView({block:'start'});return;}
+    if($('graph-input-mode').value==='text')$('graph-pattern').focus();
+    else revealPatternEditor($('visual-pattern-editor'),'#graph-node-rows select');
+};
 function setKind(nextKind, searchNow = true) {
+    $('search-controls').scrollTop=0;
     kind = nextKind;
     patternSplit.setActive(kind==='patterns');
     $('run-pattern-laptop').hidden=kind!=='patterns';
@@ -370,6 +396,7 @@ function renderPattern() {
     conditionUI.render();
     cfgEditor.render();
     updatePatternExport();
+    $('pattern-summary').textContent=cfgPattern?'編輯跨 block 結構':'編輯連接結構';
     $('graph-pattern-editor').hidden=Boolean(cfgPattern);
     $('cfg-pattern-summary').hidden=!cfgPattern;
     $('pattern-match-hint').textContent=cfgPattern ? '依 SSA ports 與控制流程匹配，包含分支、匯合及迴圈；不比對 block／SSA 名稱。指定的條件需全部符合。' : '依 tensor 直接連接的順序匹配，允許分支；指定的條件需全部符合，未加條件的 OP 不限制參數。';
@@ -388,7 +415,7 @@ async function runSearch() {
     overviewMode=false;patternSearchReady=false;overviewExpanded.clear();$('pattern-overview-controls').hidden=true;
     activeIndex = -1;
     selection = null;
-    refreshPatternFold();
+    showCompletedCount();refreshPatternFold();
     $('match-blocks').hidden=true;
     $('export-match').hidden = true;
     status(kind === 'patterns' ? '搜尋連接模式中…' : '搜尋中…');
@@ -441,6 +468,7 @@ async function changePage(offset) {
     if (generation === queryGeneration) showPage(result);
 }
 function setCurrentGraph(graph) {
+    if(graph!==currentGraph){completedCapture=null;detailLocation=null;}
     currentGraph = graph;
     refreshOpIdAction();
     $('graph-select').value = String(graph);
@@ -555,6 +583,12 @@ function renderSliceConnections(dto) {
     const all=element('button','quiet','收起全部路徑');all.onclick=()=>changeSliceExpansion(new Set()).catch(report);nav.append(all);
 }
 function refreshPatternFold() {
+    const order=$('slice-order');
+    order.hidden=!renderedGraph?.compactSlice || overviewMode;
+    order.disabled=$('target').getAttribute('aria-busy')==='true';
+    order.setAttribute('aria-pressed',String(showBlockOrder));
+    order.textContent=showBlockOrder?'隱藏區塊內順序':'顯示區塊內順序';
+    $('jump-match').hidden=!virtualOverview || !overviewMode;
     const sliceButton=$('toggle-slice-details');
     sliceButton.hidden=!renderedGraph?.sliceView || overviewMode;
     sliceButton.textContent=sliceDetails?'收起輔助節點':'展開輔助節點';
@@ -625,6 +659,15 @@ async function toggleOverviewOccurrence(index) {
 $('fold-all-patterns').onclick=async()=>{
     try {if(overviewMode){overviewMode=false;$('pattern-overview-controls').hidden=true;await selectResult(activeIndex,{whole:false,forceDraw:true});}else await drawPatternOverview();}catch(error){report(error);}
 };
+$('slice-order').onclick=async()=>{
+    showBlockOrder=!showBlockOrder;
+    try{await changeSliceExpansion(new Set(sliceExpanded));}
+    catch(error){showBlockOrder=!showBlockOrder;refreshPatternFold();report(error);}
+};
+$('jump-match').onclick=()=>{
+    const match=renderedGraph?.overviewMatches?.find(m=>m.index===activeIndex);
+    if(match && virtualOverview)virtualOverview.focus(match.nodes);
+};
 $('overview-match').onchange=()=>selectResult(Number($('overview-match').value)).catch(report);
 $('toggle-overview-match').onclick=()=>toggleOverviewOccurrence(activeIndex).catch(report);
 $('expand-overview-all').onclick=()=>drawPatternOverview({expanded:new Set(renderedGraph.overviewMatches.filter(m=>m.foldable).map(m=>m.index))}).catch(report);
@@ -647,8 +690,8 @@ async function selectResult(index, { whole, forceDraw = false, zoom, blockGraph,
     if (index < page.offset || index >= page.offset + page.items.length) await changePage(Math.floor(index / 100) * 100);
     if (generation !== queryGeneration) return;
     const item = page.items[index - page.offset];
-    detailLocation=null;
     if (!item) return;
+    detailLocation=null;completedCapture=null;showCompletedCount();
     if(overviewMode && renderedGraph?.overview && !forceDraw){focusOverviewMatch(item,index);return;}
     whole ??= item.blocks && !selection?.blocks ? false : full;
     if(item===selection && blockGraph!==undefined && renderedGraph?.combined && !forceDraw && whole===full){focusMatchBlock(blockGraph);return;}
@@ -667,7 +710,7 @@ async function selectResult(index, { whole, forceDraw = false, zoom, blockGraph,
     const metadataOnly = !collapsed && !renderedGraph?.folded && !renderedGraph?.virtual && !item.blocks && whole && !forceDraw && renderedGraph?.full && !renderedGraph.combined && renderedGraph.index === targetGraph;
     status(metadataOnly ? '定位搜尋結果…' : whole ? '準備完整圖…' : '準備局部圖…');
     const patternName=$('saved-pattern').selectedOptions[0]?.value ? $('saved-pattern').selectedOptions[0].textContent : 'Pattern';
-    const dto = await rpc('select', { item, full: whole, metadataOnly, blockGraph:targetGraph, boundaryContext:true, collapsed, patternName, sliceDetails, expandedConnections:[...sliceExpanded], connectionPages:Object.fromEntries(slicePages) });
+    const dto = await rpc('select', { item, full: whole, metadataOnly, blockGraph:targetGraph, boundaryContext:true, collapsed, patternName, sliceDetails, showBlockOrder, expandedConnections:[...sliceExpanded], connectionPages:Object.fromEntries(slicePages) });
     await queueDraw(dto, generationRender, zoom,viewport);
 }
 async function drawGraph(graph, whole = false, zoom,viewport) {
@@ -680,7 +723,7 @@ async function drawGraph(graph, whole = false, zoom,viewport) {
     const generation = ++renderGeneration;
     $('target').setAttribute('aria-busy', 'true');
     status(whole ? '繪製完整圖…' : '繪製局部圖…');
-    const dto = await rpc('graph', { graph, full: whole, sliceDetails, expandedConnections:[...sliceExpanded], connectionPages:Object.fromEntries(slicePages) });
+    const dto = await rpc('graph', { graph, full: whole, sliceDetails, showBlockOrder, expandedConnections:[...sliceExpanded], connectionPages:Object.fromEntries(slicePages) });
     await queueDraw(dto, generation, zoom,viewport);
 }
 async function queueDraw(dto, generation, zoom,viewport) {
@@ -689,6 +732,7 @@ async function queueDraw(dto, generation, zoom,viewport) {
         const finish=diagnostics.begin('layout');
         try {
         const start = performance.now();
+        $('index-start').hidden=true;
         if(dto.virtual){
             const previousZoom=virtualOverview?.zoomValue;disposeVirtualOverview();view.target=null;view.show('default');view._sidebar.close();layerMarquee.cancel();
             const graph=dto.graph;view.model={format:model.format,description:model.description,modules:[graph],metadata:[],attachment:new Attachment()};view._path=[{target:graph,signature:null}];renderedGraph={index:dto.graphIndex,full:true,graph,virtual:true,combined:dto.combined,overview:true,folded:dto.folded,overviewMatches:dto.overviewMatches,nodes:new Map(graph.nodes.map(n=>[n.identifier,n])),values:new Map()};
@@ -938,11 +982,14 @@ function refreshPickedNodes() {
     editWorkspace.selectionChanged();
     const cfg=model?.graphs[($('capture-cfg').checked?captureSelections()[0]?.graph:undefined) ?? currentGraph]?.cfgExport;
     const across=$('capture-cfg').checked,count=across ? [...cfgSelections.values()].reduce((n,set)=>n+set.size,0) : pickedNodes.size;
+    $('focus-picks').disabled=!count;
+    showCompletedCount();
     $('capture-cfg').disabled=!!renderedGraph?.combined;
     $('add-visible-layers').hidden=!renderedGraph?.combined;
     $('add-capture-block').textContent=renderedGraph?.combined?'加入此 block 可見 layers':'加入目前 block 全部 layers';
-    $('capture-hint').textContent=virtualOverview?'Canvas 拖曳框選切換原始 OP（已選取消、未選加入），可跨 blocks；Alt＋拖曳平移，滾輪縮放，點選加入／取消。鍵盤 Tab 到節點，Enter／Space 切換；方向鍵平移，＋／－縮放。綠色為已選；收合節點點開後再選，控制標記不加入。':renderedGraph?.combined?`拖曳框選切換 layers（已選取消、未選加入），可跨 block；點選可加入／取消，Alt＋拖曳平移。${renderedGraph.compactSlice?'點連線可展開／收起，已選 layers 會保留。':''}綠色為已選取；控制標記不會存入 pattern。`:'拖曳框選切換 layers（已選取消、未選加入）；點選可加入／取消，Alt＋拖曳平移。';
-    $('capture-hint').textContent+=` 一次最多 ${PATTERN_LIMITS.operators} 個原始 OP；實際模型編輯工作區另限 64 個。`;
+    $('capture-hint').textContent='框選切換 · Alt＋拖曳平移'+(virtualOverview?' · 先展開收合節點':renderedGraph?.compactSlice?' · 點線展開':'');
+    $('capture-hint').title=`最多 ${PATTERN_LIMITS.operators} 個原始 OP，實際模型編輯上限 64 個。已選再次框到會取消，滾輪縮放。`;
+    $('focus-picks').hidden=model?.sourceFormat!=='tflite';
     $('add-visible-layers').textContent=virtualOverview?'加入視窗內 layers':'選取圖中全部 layers';
     const whole=$('mlir-export-scope').value==='function';
     $('capture-count').textContent = `已選取 ${count} 個 layers${across ? ` · ${[...cfgSelections.values()].filter(s=>s.size).length} 個 blocks` : ''}${cfg ? whole ? ` · MLIR 匯出保留 @${cfg.function} 的完整 ${cfg.blocks} 個 blocks` : ' · 局部匯出將補足必要的控制節點與迴圈運算' : ''}`;
@@ -1059,9 +1106,17 @@ function showValidation(validation,opener) {
 for(const id of ['close-validation','dismiss-validation']) $(id).onclick=()=> $('validation-dialog').close();
 function setPickingPattern(enabled) {
     layerMarquee.cancel();
+    if(enabled && !renderedGraph && model && $('target').getAttribute('aria-busy')!=='true'){
+        const source=file;
+        if(!model.graphs[currentGraph]?.layers){notice('目前子圖沒有 OP，請選其他子圖。');return;}
+        drawGraph(currentGraph,false).then(()=>{if(source===file&&renderedNodes.length)setPickingPattern(true);}).catch(report);
+        return;
+    }
     if (enabled && (!renderedNodes.length || (!virtualOverview && (renderedGraph?.folded || renderedGraph?.overview)) || $('target').getAttribute('aria-busy') === 'true')) { notice('請先等待模型圖繪製完成；SVG 收合總覽需返回匹配圖，Canvas 可直接框選。'); return; }
     if(enabled && renderedGraph?.combined)$('capture-cfg').checked=true;
     if(enabled && !pickingPattern)captureLibrary=patternLibrary.slice();
+    if(!enabled && pickingPattern && file)rememberCompletedCapture();
+    if(enabled)completedCapture=null;
     pickingPattern = enabled;
     if(enabled && $('capture-cfg').checked)syncCaptureGraph();
     else if (enabled && pickedGraph !== currentGraph) { pickedNodes.clear(); pickedGraph = currentGraph; }
@@ -1131,7 +1186,7 @@ $('target').addEventListener('click', captureNodeEvent, true);
 $('target').addEventListener('keydown', captureNodeEvent, true);
 $('pick-pattern').onclick = () => setPickingPattern(!pickingPattern);
 $('cancel-capture').onclick = () => setPickingPattern(false);
-$('clear-capture').onclick = () => { pickedNodes=new Set();pickedGraph=currentGraph;cfgSelections.clear();if($('capture-cfg').checked)cfgSelections.set(currentGraph,pickedNodes);refreshPickedNodes(); };
+$('clear-capture').onclick = () => { completedCapture=null;pickedNodes=new Set();pickedGraph=currentGraph;cfgSelections.clear();if($('capture-cfg').checked)cfgSelections.set(currentGraph,pickedNodes);refreshPickedNodes(); };
 let opIdCaptureScope;
 const opIdInput = $('capture-op-ids'), opIdDialog = $('capture-op-id-dialog');
 function showOpIdError(message = '') {
@@ -1141,12 +1196,11 @@ function showOpIdError(message = '') {
 }
 function refreshOpIdAction() {
     $('pick-op-ids').hidden = model?.sourceFormat !== 'tflite';
-    $('pick-op-ids').disabled = exportBusy || !model?.graphs[currentGraph]?.layers ||
-        (!pickingPattern && !model?.capabilities?.tfliteExport);
+    $('pick-op-ids').disabled = exportBusy || !model?.graphs[currentGraph]?.layers;
 }
 $('pick-op-ids').onclick = () => {
     if ($('pick-op-ids').disabled || model?.sourceFormat !== 'tflite') return;
-    $('apply-op-ids').disabled = !pickingPattern;
+    $('apply-op-ids').disabled = !(pickedGraph===currentGraph && pickedNodes.size);
     $('export-op-ids').disabled = !model.capabilities.tfliteExport;
     const graph = model.graphs[currentGraph];
     opIdCaptureScope = {file, graph:currentGraph};
@@ -1157,12 +1211,12 @@ $('pick-op-ids').onclick = () => {
     opIdInput.select();
 };
 $('cancel-op-ids').onclick = () => opIdDialog.close();
-opIdInput.oninput = () => showOpIdError();
+opIdInput.oninput = () => {showOpIdError();$('apply-op-ids').disabled=!opIdInput.value.trim();};
 opIdDialog.addEventListener('close', () => { if (!opIdDialog.open) opIdCaptureScope = undefined; });
 $('capture-op-id-form').onsubmit = event => {
     event.preventDefault();
     const direct = event.submitter === $('export-op-ids');
-    if (model?.sourceFormat !== 'tflite' || (!direct && !pickingPattern) ||
+    if (model?.sourceFormat !== 'tflite' ||
         opIdCaptureScope?.file !== file || opIdCaptureScope?.graph !== currentGraph) {
         showOpIdError('模型或子圖已切換，請關閉後重新輸入 OP ID。');
         return;
@@ -1181,14 +1235,61 @@ $('capture-op-id-form').onsubmit = event => {
         opIdDialog.close();
         return downloadSubmodel(graph, undefined, {opIds:text});
     }
-    pickedNodes = ids;
-    pickedGraph = graph;
-    cfgSelections.clear();
-    if ($('capture-cfg').checked) cfgSelections.set(currentGraph, ids);
-    refreshPickedNodes();
     opIdDialog.close();
-    status(`子圖 ${currentGraph} 已選取 ${ids.size} 個 OP。`);
+    locatePickedIds(graph,ids).catch(report);
 };
+$('focus-picks').onclick=()=>locatePickedIds(pickedGraph,pickedNodes).catch(report);
+async function drawSelectedIds(graph,path){
+    const generation=++renderGeneration;
+    $('target').setAttribute('aria-busy','true');
+    try{
+        const item={kind:'layers',graph,index:path[0],path};
+        const dto=await rpc('select',{item,full:false,boundaryContext:true});
+        if(generation!==renderGeneration)return false;
+        selection=null;detailLocation=null;overviewMode=false;full=false;activeIndex=-1;
+        $('export-match').hidden=true;$('match-blocks').hidden=true;
+        for(const result of document.querySelectorAll('#results .active'))result.classList.remove('active');
+        await queueDraw(dto,generation);
+        return generation===renderGeneration;
+    }finally{if(generation===renderGeneration)$('target').setAttribute('aria-busy','false');}
+}
+async function locatePickedIds(graph,ids){
+    if(!ids.size || graph!==currentGraph || model?.sourceFormat!=='tflite')return;
+    if($('target').getAttribute('aria-busy')==='true'){notice('請等繪圖完成再定位，原選取已保留。');return;}
+    const source=file;
+    // On an indexed-only, partial or folded view request just the selected
+    // operators and their immediate neighbours. Never build the full model.
+    const entries=()=>renderedNodes.filter(e=>{
+        const loc=layerLocation(e,graph);
+        return loc?.graph===graph && ids.has(loc.node);
+    });
+    if(entries().length!==ids.size || (!virtualOverview && (renderedGraph?.folded||renderedGraph?.overview))){
+        if(!await drawSelectedIds(graph,[...ids]))return;
+    }
+    const selected=entries();
+    if(selected.length!==ids.size)throw Error('找不到部分 OP，請重新確認目前子圖。');
+    pickedNodes=ids;pickedGraph=graph;cfgSelections.clear();
+    if($('capture-cfg').checked)cfgSelections.set(graph,ids);
+    setPickingPattern(true);
+    const revision=renderGeneration;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(file!==source || revision!==renderGeneration || !pickingPattern || ids!==pickedNodes)return;
+    if(virtualOverview)virtualOverview.focus(selected.map(e=>e.node.identifier));
+    else {
+        const nodes=selected.map(e=>e.node);
+        view.target.select([], 'explorer');svgConnections?.select(nodes);
+        const target=$('target'),bounds=target.getBoundingClientRect();
+        const boxes=selected.map(e=>e.element?.getBoundingClientRect()).filter(Boolean);
+        if(boxes.length){
+            const left=Math.min(...boxes.map(b=>b.left)),right=Math.max(...boxes.map(b=>b.right));
+            const top=Math.min(...boxes.map(b=>b.top)),bottom=Math.max(...boxes.map(b=>b.bottom));
+            const x=right-left>bounds.width?boxes[0].x+boxes[0].width/2:(left+right)/2;
+            const y=bottom-top>bounds.height?boxes[0].y+boxes[0].height/2:(top+bottom)/2;
+            panSVG(target,view.target,$('canvas'),x-bounds.left-bounds.width/2,y-bounds.top-bounds.height/2);
+        }
+    }
+    status(`子圖 ${graph} 已選取 ${ids.size} 個 OP · #${[...ids].slice(0,5).join('、#')}${ids.size>5?'…':''}`);
+}
 function captureSelections() {return [...cfgSelections].filter(([,set])=>set.size).map(([graph,set])=>({graph,nodes:[...set]}));}
 function renderCaptureBlocks() {
     $('capture-blocks').hidden=!$('capture-cfg').checked;
@@ -1215,13 +1316,31 @@ function addVisibleLayers(graph) {
 }
 $('add-visible-layers').onclick=()=>addVisibleLayers();
 function compositionTargets(){
-    if(!pickingPattern&&selection?.kind==='patterns'&&Array.isArray(selection.path))return [...new Set(selection.path)].map(node=>({graph:selection.graph,node}));
+    if(!pickingPattern&&!hasCompletedCapture()&&selection?.kind==='patterns'&&Array.isArray(selection.path))return [...new Set(selection.path)].map(node=>({graph:selection.graph,node}));
     return editTargets();
 }
 function editTargets(){
-    let targets=pickingPattern?($('capture-cfg').checked?captureSelections().flatMap(s=>s.nodes.map(node=>({graph:s.graph,node}))):[...pickedNodes].map(node=>({graph:pickedGraph,node}))):[];
+    // Done closes the picking tools, not the selection. A later explicit OP
+    // focus, result, graph or source change supersedes that completed capture.
+    const completed=hasCompletedCapture();
+    let targets=pickingPattern||completed?($('capture-cfg').checked?captureSelections().flatMap(s=>s.nodes.map(node=>({graph:s.graph,node}))):[...pickedNodes].map(node=>({graph:pickedGraph,node}))):[];
     if(!targets.length&&!pickingPattern){const location=detailLocation||(selection?.kind==='layers'?{graph:selection.graph,node:selection.index}:null);if(location)targets=[location];}
     return targets;
+}
+function showCompletedCount(){
+    const count=model?.sourceFormat==='tflite' && hasCompletedCapture()?pickedNodes.size:0;
+    $('pick-pattern').textContent=count?`已選 ${count} 個 OP`:'選取 pattern';
+    $('pick-pattern').title=count?'按此調整選取，或按頂端「編輯模型」直接編輯':'在圖上框選 OP 或點選切換';
+}
+function hasCompletedCapture(){
+    return completedCapture && completedCapture.file===file && completedCapture.graph===currentGraph &&
+        completedCapture.selection===selection && completedCapture.detailLocation===detailLocation &&
+        ($('capture-cfg').checked ? captureSelections().some(s=>s.nodes.length) : pickedGraph===currentGraph && pickedNodes.size>0);
+}
+function rememberCompletedCapture(){completedCapture={file,graph:currentGraph,selection,detailLocation};}
+function restoreCompletedCapture(state){
+    completedCapture=null;
+    if(state.completedCapture && !pickingPattern)rememberCompletedCapture();
 }
 $('edit-advanced').onclick=()=>{const location=editWorkspace.advancedLocation();if(model?.sourceFormat==='tflite'&&location&&!exportBusy)modelEditor.open([location]).catch(report);};
 $('edit-capture').onclick = async () => {
@@ -1296,7 +1415,7 @@ function renderModelTabs(state){
     $('model-tabs').hidden=!state.tabs.length;
     $('model-tabs').setAttribute('aria-busy',String(state.busy));
     if(!state.busy)sessions?.change();
-    for(const selector of ['#explorer-panel','#target','#edit-workspace','#run-workspace','.graph-bar','#capture-toolbar','.model-modes','#open-model','#close-model']){const node=document.querySelector(selector);if(node)node.inert=state.busy;}
+    for(const selector of ['#explorer-panel','#index-start','#target','#edit-workspace','#run-workspace','.graph-bar','#capture-toolbar','.model-modes','#open-model','#close-model']){const node=document.querySelector(selector);if(node)node.inert=state.busy;}
     $('model-tab-list').replaceChildren(...state.tabs.map(item=>{
         const group=document.createElement('div');group.className='model-tab';const tab=document.createElement('button');tab.type='button';tab.id=`model-tab-${item.id}`;tab.dataset.modelTab=String(item.id);tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(item.id===state.current));tab.tabIndex=item.id===state.current?0:-1;tab.textContent=item.name;tab.title=`${item.name}（背景分頁切回時重新讀取本機檔案）`;tab.disabled=state.busy;tab.onclick=async()=>{await tabs.activate(item.id);$(`model-tab-${item.id}`)?.focus();};
         const close=document.createElement('button');close.type='button';close.className='close-model-tab';close.textContent='×';close.setAttribute('aria-label',`關閉 ${item.name}`);close.disabled=state.busy;close.onclick=()=>tabs.close(item.id).catch(report);group.append(tab,close);return group;
@@ -1356,6 +1475,8 @@ function renderVisualPattern() {
         remove.onclick = () => { graphEdges.splice(index, 1); renderVisualPattern(); };
         row.append(remove); return row;
     }));
+    const chain=graphEdges.length===graphNodes.length-1 && graphEdges.every((e,i)=>e.from===graphNodes[i].alias&&e.to===graphNodes[i+1].alias);
+    $('pattern-summary').textContent=$('graph-input-mode').value==='text'?'編輯進階文字':chain&&graphNodes.length<=4 ? graphNodes.map(n=>n.type).join(' → ') : `編輯結構 · ${graphNodes.length} 節點 · ${graphEdges.length} 連線`;
     $('visual-pattern-editor').querySelector('summary').textContent = `編輯結構 · ${graphNodes.length} 節點 · ${graphEdges.length} 連線`;
 }
 function updateGraphInputMode() {
@@ -1476,6 +1597,7 @@ function workspaceState({draft=false}={}) {
         overviewExpanded:[...overviewExpanded],sliceDetails,expanded:[...sliceExpanded],pages:[...slicePages],
         picking:pickingPattern,across,captureName:$('capture-name').value,selections:across?captureSelections():pickedNodes.size && pickedGraph===currentGraph?[{graph:currentGraph,nodes:[...pickedNodes]}]:[],
         font:$('graph-font-size').value,direction:view.options.direction,sidebarWidth:Number($('explorer-resize').getAttribute('aria-valuenow')),exportScope:$('mlir-export-scope').value,camera:workspaceCamera()};
+    if(!pickingPattern && hasCompletedCapture())state.completedCapture=true;
     if(draft)state.editor={nodes:graphNodes,edges:graphEdges,nextNode:graphNodeNumber,cfg:cfgPattern,conditions:[...conditionsByAlias],induced:$('graph-induced').checked,visualOpen:$('visual-pattern-editor').open,fields:Object.fromEntries(DRAFT_FIELDS.map(id=>[id,$(id).value]))};
     return state;
 }
@@ -1525,17 +1647,22 @@ async function restoreWorkspace(workspace) {
             }
         }
     }else if(s.view==='result' || s.view==='overview')exact=false;
-    if(s.view==='graph' || (!exact && s.view!=='none')){limited=s.full && model.graphs[s.graph].layers>1500;await drawGraph(s.graph,s.full && !limited);}
+    if(s.view==='graph' || (!exact && s.view!=='none')){
+        limited=s.full && model.graphs[s.graph].layers>1500;
+        const picked=s.selections.find(b=>b.graph===s.graph)?.nodes;
+        if((!s.full||limited) && model.sourceFormat==='tflite' && (s.picking||s.completedCapture) && picked?.length)await drawSelectedIds(s.graph,picked);
+        else await drawGraph(s.graph,s.full && !limited);
+    }
     current();
     $('capture-cfg').checked=s.across;cfgSelections.clear();for(const b of s.selections)cfgSelections.set(b.graph,new Set(b.nodes));
     pickedGraph=s.graph;pickedNodes=cfgSelections.get(s.graph) || new Set();$('capture-name').value=s.captureName;
-    setPickingPattern(s.picking);refreshPickedNodes();
+    setPickingPattern(s.picking);restoreCompletedCapture(s);refreshPickedNodes();
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     current();
     if(exact && s.camera?.kind==='canvas' && virtualOverview)virtualOverview.restore(s.camera);
     else if(exact && s.camera?.kind==='svg' && !virtualOverview && view.target)restoreViewport($('target'),view.target,$('canvas'),viewportEntries(),s.camera);
     if(s.editor)restoreDraftEditor(s);
-    if(!renderedGraph){view.show('default');$('graph-caption').textContent='索引已就緒 · 選取結果以繪製局部圖';}
+    if(!renderedGraph){view.show('default');showIndexStart();}
     $('workspace-hint').hidden=true;
     $('choose-workspace-model').hidden=true;
     status(exact?'已恢復工作階段：搜尋、選取、收合與圖形位置。':'已恢復搜尋與選取；儲存時的搜尋結果不符，已顯示目前 subgraph。');
@@ -1557,9 +1684,9 @@ async function applySession(workspace) {
     const currentView=()=>{if(file!==source || queryGeneration!==query || renderGeneration!==render)throw new DOMException('已取消','AbortError');};
     checkWorkspace(workspace,sessions.identity,model.graphs);
     const current=parseWorkspace(exportWorkspace(captureSession(sessions.identity))).state,s=workspace.state;
-    const scene=value=>{const copy={...value};for(const key of ['selections','picking','captureName','camera'])delete copy[key];return JSON.stringify(copy);};
+    const scene=value=>{const copy={...value};for(const key of ['selections','picking','completedCapture','captureName','camera'])delete copy[key];return JSON.stringify(copy);};
     if(scene(current)!==scene(s)){await restoreWorkspace(workspace);return;}
-    cfgSelections.clear();for(const b of s.selections)cfgSelections.set(b.graph,new Set(b.nodes));pickedGraph=s.graph;pickedNodes=cfgSelections.get(s.graph) || new Set();$('capture-name').value=s.captureName;setPickingPattern(s.picking);refreshPickedNodes();
+    cfgSelections.clear();for(const b of s.selections)cfgSelections.set(b.graph,new Set(b.nodes));pickedGraph=s.graph;pickedNodes=cfgSelections.get(s.graph) || new Set();$('capture-name').value=s.captureName;setPickingPattern(s.picking);restoreCompletedCapture(s);refreshPickedNodes();
     await settleWorkspace();
     currentView();
     if(s.camera?.kind==='canvas' && virtualOverview)virtualOverview.restore(s.camera);
