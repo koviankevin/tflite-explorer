@@ -10,7 +10,11 @@ GH Studio 工具曾統一以 **v1.0.0** 重整版本命名，保留既有功能�
 
 [開啟模鏡網站](https://koviankevin.github.io/tflite-explorer/)
 
-目前對外版本為 [v1.12.5](https://github.com/koviankevin/tflite-explorer/releases/tag/v1.12.5)，build `4f77b6421b63d044`。明確缺少 builtin OP／版本時顯示「未能驗證」並保留原始診斷，真正的 tensor／輸入錯誤維持「失敗」。355 個核心檔、全站 1,559 檔、55 項正式 HTTPS 操作及四份實際固定下載均核對；Chrome／Edge 各三個 32px 情境通過。新來源的 1.25 GiB／21,005 OP 八輪依原政策通過，RSS 漂移 127,811,584 B。見[正式交付收據](docs/results/runtime-support-v1.12.5-published.json)及[分類範圍](docs/runtime-support-diagnostics.md#v1125-正式交付)。模型全程本機處理，interpreter 由使用者手動啟動；runtime 不支援的結果仍需其他工具驗證。 原有 Softmax／值相依 runtime 修正、搜尋 pattern 編輯定位、OP 選取與 shape 推導均保留。
+目前對外版本為 [v1.13.0](https://github.com/koviankevin/tflite-explorer/releases/tag/v1.13.0)，build `fd0373fa6ce21d42`。在探索圖框選後按「完成選取」，再按頂端「編輯模型」，會定位到這次選取的 OP。綠點標出從探索圖帶入的 OP，其他卡片提供相鄰節點的接線資訊。切換模型分頁會保留選取，重新開啟 32px 草稿時，長名稱的換行與視角也能維持一致。
+
+大模型可先從索引輸入 OP ID，像是 `10-13,16,18`。左欄的「工作階段與草稿」可切換到草稿區並返回搜尋，按下按鈕時位置保持固定。[正式站驗收](https://github.com/koviankevin/tflite-explorer/actions/runs/49051990121) 已核對 1,562 個檔案、55 項操作與草稿額滿重試。固定版的四個下載檔均已比對 SHA-256。大型合成模型首次測得關閉後的 RSS 增長率超標，同一份程式補測一次通過，詳見[交付紀錄](docs/results/desktop-ux-v1.13.0-published.json)。
+
+上一版 [v1.12.5](https://github.com/koviankevin/tflite-explorer/releases/tag/v1.12.5)，build `4f77b6421b63d044`。明確缺少 builtin OP／版本時顯示「未能驗證」並保留原始診斷，真正的 tensor／輸入錯誤維持「失敗」。355 個核心檔、全站 1,559 檔、55 項正式 HTTPS 操作及四份實際固定下載均核對；Chrome／Edge 各三個 32px 情境通過。新來源的 1.25 GiB／21,005 OP 八輪依原政策通過，RSS 漂移 127,811,584 B。見[正式交付收據](docs/results/runtime-support-v1.12.5-published.json)及[分類範圍](docs/runtime-support-diagnostics.md#v1125-正式交付)。模型全程本機處理，interpreter 由使用者手動啟動；runtime 不支援的結果仍需其他工具驗證。 原有 Softmax／值相依 runtime 修正、搜尋 pattern 編輯定位、OP 選取與 shape 推導均保留。
 
 [固定版本部署包](https://github.com/koviankevin/tflite-explorer/releases) 提供已建置 ZIP、SHA-256、逐檔 manifest 與發布憑證。公開版原樣部署可使用該 ZIP；帶公司 dialect 時保留內部 profile／adapter，固定核心版本後重新建置，依 [內網更新流程](docs/intranet-release.md) 驗收並切換完整版本目錄。版本／build 以 ZIP 的 release.json 或網站右上「版本」為準。實際編輯僅支援 TFLite；模型分頁、pattern 刪除／復原、可攜編輯草稿與 32px 筆電版面的歷史交付見 [編輯恢復驗收](docs/edit-recovery.md)。自 preview.17 起加入可見 Canvas 鍵盤焦點與 MLIR 檢查對話框返回焦點，preview.18／build `88b1b6ae59c5fd17` 的歷史驗收涵蓋正式站 1,318 檔、29 項 Chromium 操作與 Firefox／WebKit 各十三項；包含 32px 筆電版面、pattern、TFLite／MLIR 匯出重開，見 [桌面修正與正式交付](docs/desktop-fixes.md)。preview.17 歷史見 [MLIR／Canvas 驗收](docs/mlir-keyboard.md)；前次實際回退／恢復紀錄另見 [切換驗收與限制](docs/production-transition-verification.md)。
 

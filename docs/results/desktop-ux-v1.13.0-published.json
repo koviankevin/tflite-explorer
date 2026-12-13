@@ -1,0 +1,125 @@
+{
+  "site": {
+    "site": "2667dca8b29eb0fd0beb45e3b34ec51ec44f0c5ed6f9e1e4bd5aac28ca727a07",
+    "build": "fd0373fa6ce21d42",
+    "version": "1.13.0",
+    "sha": "af5635764a8927d199871916c54e49961e470d5a",
+    "files": 1562,
+    "operations": 55,
+    "workers": 314,
+    "closed": true
+  },
+  "release": {
+    "tag_name": "v1.13.0",
+    "id": 480002225,
+    "published_at": "2026-12-13T01:46:53Z",
+    "html_url": "https://github.com/koviankevin/tflite-explorer/releases/tag/v1.13.0",
+    "draft": false,
+    "prerelease": false,
+    "immutable": false
+  },
+  "deployment": {
+    "state": "success",
+    "created_at": "2026-12-13T01:37:32Z",
+    "environment_url": "https://koviankevin.github.io/tflite-explorer/",
+    "log_url": "https://github.com/koviankevin/tflite-explorer/actions/runs/49051990121/job/150883194607"
+  },
+  "assets": [
+    {
+      "name": "model-lens-public-1.13.0-fd0373fa6ce21d42.zip",
+      "bytes": 45252793,
+      "sha256": "1f9cd91bfb4652499919862a360d0e7f76942d087a6c920dea33925449ee9a0b"
+    },
+    {
+      "name": "model-lens-public-1.13.0-fd0373fa6ce21d42.zip.sha256",
+      "bytes": 112,
+      "sha256": "c151dcfa7e38cfc1e9b4e60795b561379243f5a8e962f93c5aa30726b4eed3ec"
+    },
+    {
+      "name": "release-gates.json",
+      "bytes": 231629,
+      "sha256": "1aeae86ac63a6257cd01114f9554bdbffb821ac35992a63326230e415f02dd04"
+    },
+    {
+      "name": "release-manifest.json",
+      "bytes": 57644,
+      "sha256": "8a8a4978a9e5a07bcd63ec7e365a3b0c69dfdc96d21dc6ea9e066b4da9bc44e3"
+    }
+  ],
+  "desktop": [
+    {
+      "channel": "chrome",
+      "version": "158.0.8127.108",
+      "build": "fd0373fa6ce21d42",
+      "passed": [
+        "size1280x600 / live-build",
+        "size1280x600 / searchVisible",
+        "size1280x600 / tensorSearchVisible",
+        "size1280x600 / presetVisible",
+        "size1280x600 / picksInView",
+        "size1280x600 / activeToEditor",
+        "tabs / live-build",
+        "tabs / tab-preserves-input",
+        "tabs / done-through-tab",
+        "marquee / live-build",
+        "marquee / mouse-selected",
+        "marquee / mouse-selected-focus",
+        "marquee / wire",
+        "marquee / new-op-focus"
+      ],
+      "errors": 0,
+      "closed": true
+    },
+    {
+      "channel": "msedge",
+      "version": "159.0.4402.55",
+      "build": "fd0373fa6ce21d42",
+      "passed": [
+        "select / live-build",
+        "select / apply-from-normal",
+        "select / finished-picks",
+        "export / live-build",
+        "export / new-tab",
+        "ops / live-build",
+        "ops / ids-on-screen",
+        "ops / focus",
+        "ops / edit-extends"
+      ],
+      "errors": 0,
+      "closed": true
+    }
+  ],
+  "prepareRun": 49051796329,
+  "releaseRun": 49051990121,
+  "gates": {
+    "core": 49043002430,
+    "browser": 49048285349,
+    "contract": 49048369112,
+    "site": 49048350271
+  },
+  "lifecycle": {
+    "modelBytes": 1349965216,
+    "ops": 21005,
+    "cycles": 8,
+    "thresholdMiBPerCycle": 16,
+    "attempts": [
+      {
+        "number": 1,
+        "status": "failed",
+        "issue": "closed-rss-slope",
+        "MiBPerCycle": 16.93,
+        "artifact": 16649186136
+      },
+      {
+        "number": 2,
+        "status": "passed",
+        "MiBPerCycle": 1.16,
+        "artifact": 16650000008
+      }
+    ]
+  },
+  "notes": [
+    "Local Chrome and Edge used synthetic fixtures and blocked external GET requests.",
+    "Hosted RSS varied between attempts on the same commit. The passing repeat alone does not prove long-term memory stability."
+  ]
+}
