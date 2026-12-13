@@ -372,7 +372,7 @@ $('start-search').onclick=()=>{setKind('layers');$('query').focus();$('query').s
 $('start-ids').onclick=()=>$('pick-op-ids').click();
 $('workspace-jump').onclick=()=>{
     const session=$('session-actions'),controls=$('search-controls');
-    const show=session.getBoundingClientRect().bottom>controls.getBoundingClientRect().bottom+1 || !controls.scrollTop;
+    const show=controls.classList.toggle('show-sessions');
     if(show){
         controls.scrollTop=controls.scrollHeight;
         session.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
@@ -384,6 +384,7 @@ $('pattern-summary').onclick=()=>{
     else revealPatternEditor($('visual-pattern-editor'),'#graph-node-rows select');
 };
 function setKind(nextKind, searchNow = true) {
+    $('search-controls').classList.remove('show-sessions');
     $('search-controls').scrollTop=0;
     kind = nextKind;
     patternSplit.setActive(kind==='patterns');
