@@ -48,7 +48,8 @@
     .search-workspace:not(.pattern-split)>.search-tools{flex:0 0 auto;max-height:clamp(50px,calc(100% - 222px),204px);padding:0 14px 6px}
     #search-controls #scope{margin-top:0}
     #search-controls{scrollbar-width:thin}
-    #search-controls:has(#session-actions:focus-within){max-height:calc(100% - 144px)}
+    /* Resizing on focus moves the clicked control between pointerdown and pointerup. */
+    .search-workspace:not(.pattern-split)>#search-controls:is(.show-sessions,:has(#draft-status[data-error=true])){max-height:calc(100% - 144px)}
     .explorer-panel .panel-footer{padding:7px 12px}
     #search-workspace .result-heading{padding-block:5px;min-height:38px}
     #results .result-item{padding:7px 14px}
