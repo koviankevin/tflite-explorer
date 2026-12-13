@@ -23,7 +23,11 @@ export async function portableEditFlow({page,read,base,directory,check,allowMlir
  const payload=(bytes,b)=>bytes.subarray(Number(b.offset),Number(b.offset+b.size));
  const dialog=d=>d.accept();page.on('dialog',dialog);
  try{
-  await fresh();await page.setViewportSize({width:1366,height:640});await page.locator('#graph-font-size').selectOption('14');const f=await customFixture({external:true}),source=path.join(directory,'portable-source.tflite');await writeFile(source,f.bytes,{flag:'wx'});await choose(source);await open();assert.equal(await page.locator('[data-edit-node]').count(),2);
+  await fresh();await page.setViewportSize({width:1366,height:640});const f=await customFixture({external:true}),source=path.join(directory,'portable-source.tflite');await writeFile(source,f.bytes,{flag:'wx'});await choose(source);
+  // The welcome screen hides graph controls until a model has been loaded.
+  await page.locator('#graph-font-size').selectOption('14');await ready();
+  assert.equal(await page.locator('#graph-font-size').inputValue(),'14');
+  await open();assert.equal(await page.locator('[data-edit-node]').count(),2);
   await page.locator('[data-edit-node="op:0:0"] .edit-node-title').click();await page.locator('#edit-add-after').click();await until(()=>document.querySelectorAll('.edit-node.added').length===1);
   // Re-enter the existing draft after selecting the whole original graph.
   await page.locator('#explore-mode').click();await page.locator('#full-graph').click();await ready();await page.locator('#pick-pattern').click();await new Promise(r=>setTimeout(r,150));
