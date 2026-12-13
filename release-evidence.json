@@ -2,9 +2,9 @@
   "version": 1,
   "repository": "koviankevin/tflite-explorer",
   "runs": {
-    "core": 43959891843,
-    "browser": 43970625515,
-    "contract": 43970635278,
-    "site": 43970648605
+    "core": 49043002430,
+    "browser": 49048285349,
+    "contract": 49048369112,
+    "site": 49048350271
   }
 }
