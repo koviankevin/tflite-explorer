@@ -43,6 +43,8 @@ export async function tfliteControlEditFlow({page,read,base,directory,check}){
    await page.locator('#edit-mode').click();await until(()=>document.body.classList.contains('editing-model')&&document.querySelector('#edit-workspace').getAttribute('aria-busy')==='false');assert.equal(await page.locator('[data-edit-node]').count(),count);await page.locator(`[data-edit-node="${node}"] .edit-node-title`).click();await page.locator('#edit-add-after').click();await until(()=>document.querySelectorAll('.edit-node.added').length===1);await transformed();
    await dragWire('new:1:out:0',join,0);if(graph===0){await pan(0,40);await clickWire('new:1:out:1',join,1);}
    const titleHeights=()=>read(()=>Object.fromEntries([...document.querySelectorAll('[data-edit-node]')].map(card=>[card.dataset.editNode,card.querySelector('.edit-node-title').offsetHeight])));
+   // Wiring replaces the cards, then layout assigns their final widths on the next animation frame.
+   await until(()=>[...document.querySelectorAll('[data-edit-node]')].every(card=>card.style.width));
    const beforeRestore=await titleHeights();
    const draftFile=await download('#save-edit-draft','json'),saved=parseEditSession(await readFile(draftFile,'utf8'));assert.equal(saved.view.font,32);assert.equal(saved.history.commands.length,graph===0?3:2);assert.equal(saved.source.format,'tflite');
    await fresh();await chooseEditDraft(page,draftFile);await until(()=>!document.querySelector('#choose-edit-draft-model').hidden);await choose(source,'#choose-edit-draft-model');await until(()=>document.body.classList.contains('editing-model')&&document.querySelector('#edit-workspace').getAttribute('aria-busy')==='false');
