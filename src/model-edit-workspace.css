@@ -36,7 +36,8 @@
 .edit-workspace #edit-wire-status:not([hidden]),.edit-workspace #edit-message{box-sizing:border-box;height:42px;min-height:42px;padding:6px 14px;align-content:center;overflow:auto}
 .edit-workspace #edit-message{height:auto}
 .edit-node.from-explorer{border-color:#238168;background:#f0faf5}
-.edit-node.from-explorer .edit-node-title::before{content:'● ';color:var(--accent)}
+/* Selection is transient. Keep it in the card padding so draft titles wrap identically on restore. */
+.edit-node.from-explorer::before{content:'';position:absolute;left:3px;top:calc(9px + .7em);width:6px;height:6px;border-radius:50%;background:var(--accent);pointer-events:none}
 @media(min-width:901px){
     .edit-inspector{padding-top:0;scroll-padding-top:58px}
     .edit-inspector .edit-operation-actions{position:sticky;top:0;z-index:3;gap:4px;background:white;padding:7px 0;border-bottom:1px solid var(--line);margin-bottom:9px}
