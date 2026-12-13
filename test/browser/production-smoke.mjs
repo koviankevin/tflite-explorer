@@ -132,7 +132,11 @@ try{
         await choose(demo);await ready(26);
         await page.locator('#pick-pattern').click();
         await page.locator('#pick-op-ids').click();
-        const ids=page.locator('#capture-op-ids'),apply=page.getByRole('button',{name:'套用選取',exact:true});
+        // A rollback can still serve the original OP ID dialog.
+        const [major,minor]=manifest.release.version.split('.').map(Number);
+        const applyName=major>1||major===1&&minor>=13?'套用並定位':'套用選取';
+        const ids=page.locator('#capture-op-ids');
+        const apply=page.locator('#apply-op-ids').and(page.getByRole('button',{name:applyName,exact:true}));
         await ids.fill('#0-#1, 2, 1');await apply.click();
         assert.equal(await page.locator('#capture-count').textContent(),'已選取 3 個 layers');
         assert.equal(await page.locator('#save-capture').isEnabled(),true);
